@@ -188,5 +188,116 @@
 
   <!-- <footer>© 2026 Aryan Kashyap Naveen</footer> -->
 </main>
+<!-- ===================== SPIDER =====================
+     To remove her, delete everything from here to the closing script tag. -->
+<style>
+  #spider-c{position:absolute;left:0;pointer-events:none;image-rendering:pixelated}
+  #spider{position:absolute;left:0;width:48px;height:44px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #spider:focus-visible{outline:1px solid var(--on)}
+</style>
+<script>
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* A tiny pixel spider asleep at the bottom of the page. Tap to wake her; every tap after that gets a different little reaction.
+   While awake she watches the pointer and scuttles after it a bit. Left alone, she goes back to bed. */
+{
+  const PX = 2, H = 80, RANGE = 90;   // size of one drawn pixel; strip height and how far she strays from bed, in drawn pixels
+  const C = { body: '#4b4553', lit: '#625a6d', dark: '#38333f', leg: '#38333f', foot: '#7d748a', white: '#ffffff', pupil: '#1c1822', lid: '#d9cfe2', cheek: '#f49aa0', silk: '#b0aab8', ink: '#6d6678' };
+  const ART = {
+    heart: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], note: ['..##', '..#.#', '..#', '###', '###'], z: ['####', '..#.', '.#..', '####'], bang: ['##', '##', '##', '..', '##'], puff: ['.#.', '###', '.#.'],
+  };
+  const main = document.querySelector('main'), pic = document.querySelector('figure img');
+  const cv = document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'spider-c' })), g = cv.getContext('2d'); cv.setAttribute('aria-hidden', 'true');
+  const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'spider' })); btn.setAttribute('aria-label', 'A tiny sleeping spider');
+  let W, home, lo, hi, ceil, mode = 'sleep', T = 0, t = 0, x = 0, v = 0, gait = 0, pause = 0, quiet = 0, peek = 0, blink = 2, trick = '', bag = [], bits = [], aim = null, seen = false, raf = 0, last = 0;
+  const mouse = { x: 0, y: 0 }, rnd = (a, b) => a + Math.random() * (b - a), clamp = (n, a, b) => Math.max(a, Math.min(b, n)), ease = n => n * n * (3 - 2 * n);
+
+  const dot = (i, j, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(i), Math.round(j), w, h) };
+  const stamp = (name, i, j, col) => ART[name].forEach((r, b) => [...r].forEach((q, a) => q === '#' && dot(i + a, j + b, col)));
+  const line = (a, b, c, d, col) => { a = Math.round(a); b = Math.round(b); c = Math.round(c); d = Math.round(d); const dx = Math.abs(c - a), dy = -Math.abs(d - b), sx = a < c ? 1 : -1, sy = b < d ? 1 : -1; let e = dx + dy; for (;;) { dot(a, b, col); if (a === c && b === d) return; const q = 2 * e; if (q >= dy) { e += dy; a += sx } if (q <= dx) { e += dx; b += sy } } };
+
+  /* one pose of the spider. X: centre column, F: floor row. Everything in p is optional. */
+  function spider(X, F, p) {
+    const up = Math.round(p.up || 0), st = p.stretch || 0, ry = 5.1 + st, rx = 6.5 - st * .8, cy = F - 3 - ry - up + (p.sit || 0), eo = Math.round(p.turn || 0);
+    for (const s of [-1, 1]) for (let k = 3; k >= 0; k--) {   // legs, outer pair first
+      const o = (p.leg && p.leg(s, k)) || {}, fx = Math.round(X + s * (4 + k * 2.1 + (o.x || 0))), hx = X + s * 4;
+      if (o.abs) { const ey = Math.round(cy + 1); line(hx, ey, X + s * 9, ey, C.leg); line(X + s * 9, ey, fx, cy + o.abs, C.leg); dot(fx, cy + o.abs, C.foot); continue }   // a raised, waving leg
+      const ky = Math.round(cy + (k ? (3 - k) * 1.9 : 3) - (k > 1 ? o.y || 0 : 0)), fy = Math.max(ky + 1, Math.round(p.air ? cy + 6 - k * .7 + (k % 2) - (o.y || 0) * 1.5 : F - 1 - (o.y || 0)));   // nested arches: out from the body, round the knee, down to the foot
+      if (k) line(hx, ky, fx - s, ky, C.leg); line(fx, ky + 1, fx, fy, C.leg); dot(fx, fy, C.foot);
+    }
+    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) if (Math.abs(i / rx) ** 2.3 + Math.abs(j / ry) ** 2.3 < 1) dot(X + i, cy + j, i + j * 1.5 < -6.2 ? C.lit : j > ry * .52 ? C.dark : C.body);
+    dot(X - 1, cy - ry - .5, C.body); dot(X + 1, cy - ry - 1, C.body, 1, 2); dot(X + 3, cy - ry, C.body);   // a tuft of hair
+    if (p.back) { dot(X - 1, cy - 1, C.lit, 1, 1); dot(X + 1, cy - 1, C.lit); dot(X, cy, C.lit); return cy }
+    const vis = i => Math.abs(i - X) < rx - .6;
+    for (const s of [-1, 1]) {
+      const ex = X + s * 3 - 1 + eo, ey = Math.round(cy) - 1, open = p.eyes === 'left' ? s < 0 : p.eyes === 'right' ? s > 0 : p.eyes !== 'shut', put = (i, j, c) => vis(ex + i) && dot(ex + i, ey + j, c);
+      if (p.eyes === 'happy') { put(0, 1, C.white); put(1, 0, C.white); put(2, 1, C.white) }
+      else if (!open) { put(0, 1, C.lid); put(1, 2, C.lid); put(2, 1, C.lid) }
+      else { const lx = clamp(Math.round((p.look?.[0] || 0) * .8 + .5), 0, 1), ly = clamp(Math.round((p.look?.[1] || 0) * .8 + .5), 0, 1), tall = p.eyes === 'wide' ? 4 : 3; for (let j = 0; j < tall; j++) for (let i = 0; i < 3; i++) put(i, j - (tall - 3), i >= lx && i < lx + 2 && j >= ly && j < ly + 2 ? C.pupil : C.white) }
+      if (vis(X + s * 5 + eo)) dot(X + s * 5 + eo, ey + 3, C.cheek);
+    }
+    if (vis(X + eo)) { if (p.mouth === 'o') dot(X + eo, Math.round(cy) + 2, C.pupil, 1, 2); else if (p.mouth === 'smile') { dot(X - 1 + eo, Math.round(cy) + 2, C.lid); dot(X + 1 + eo, Math.round(cy) + 2, C.lid); dot(X + eo, Math.round(cy) + 3, C.lid) } }
+    return cy;
+  }
+
+  const walk = (s, k) => ({ x: Math.sin(gait + (k + (s > 0)) * 3.1416) * 1.1, y: Math.cos(gait + (k + (s > 0)) * 3.1416) > .35 ? 1 : 0 });
+  const bit = (art, i, j, col, vy = -14, life = 1.1, vx = 0) => bits.push({ art, x: i, y: j, col, vy, vx, life, t: 0 });
+  /* reactions: how long each one lasts, and its pose at time s (0 to length). `once(at)` is true on the frame that passes that moment. */
+  const TRICKS = {
+    hop: [1.1, (s, once) => { const h = s < .15 ? 0 : Math.abs(Math.sin((s - .15) / .95 * 6.283)) * (s < .62 ? 13 : 7); return { up: h, air: h > 2, stretch: h > 2 ? .7 : -.9, eyes: 'happy', mouth: 'smile' } }],
+    wave: [1.7, s => ({ eyes: s > .3 && s < 1.4 ? 'happy' : 'open', mouth: 'smile', leg: (d, k) => d > 0 && k === 3 && s > .12 && s < 1.55 ? { abs: -6, x: Math.sin(s * 17) * 1.8 } : null })],
+    dance: [2.4, (s, once) => { const b = Math.floor(s / .2) % 2 ? 1 : -1; for (const a of [.1, .9, 1.7]) if (once(a)) bit('note', x + rnd(-14, 10), H - 20, C.ink, -9, 1.2, rnd(-4, 4)); return { dx: b * 1.6, stretch: b > 0 ? .5 : -.6, eyes: 'happy', mouth: 'smile', turn: b, leg: (d, k) => ({ y: d === b && k > 1 ? 2 : 0 }) } }],
+    love: [1.6, (s, once) => { if (once(.25)) bit('heart', x - 3, H - 25, C.cheek, -11, 1.4); if (once(.7)) bit('heart', x + 5, H - 21, C.cheek, -9, 1.1); return { eyes: 'happy', mouth: 'smile', stretch: Math.sin(s * 9) * .5 } }],
+    startle: [1.3, (s, once) => { if (once(.02)) bit('bang', x - 1, H - 35, C.ink, 0, .7); const h = s < .4 ? Math.sin(s / .4 * 3.1416) * 11 : 0; return { up: h, air: h > 1, stretch: h > 1 ? 1 : 0, eyes: s < .9 ? 'wide' : 'open', mouth: s < .9 ? 'o' : '', dx: s > .4 && s < .9 ? Math.sin(s * 70) * .8 : 0, leg: (d, k) => h > 1 ? { x: k * .5, y: k * .8 } : null } }],
+    spin: [1.2, s => { const a = ease(clamp(s / 1.05, 0, 1)) * 2 % 1; return { turn: a < .25 ? a * 32 : a > .75 ? (a - 1) * 32 : 0, back: a >= .25 && a <= .75, eyes: 'happy', mouth: 'smile', up: Math.abs(Math.sin(s * 12)) * 1.5 } }],
+    swing: [2.7, s => { const top = H - 1 - ceil, rise = s < .5 ? ease(s / .5) : s > 2.2 ? 1 - ease((s - 2.2) / .5) : 1, h = rise * Math.max(8, Math.min(24, ceil - 20)), dx = s > .4 && s < 2.3 ? Math.sin((s - .4) / 1.9 * 12.566) * 7 * Math.min(1, (2.3 - s) * 2) : 0; return { silk: top, up: h, air: h > 1, dx, turn: Math.sign(Math.round(dx / 3)), eyes: s > .7 && s < 2.1 ? 'happy' : 'open', mouth: 'smile' } }],
+    sneeze: [1.8, (s, once) => { if (once(.95)) for (let n = 0; n < 4; n++) bit('puff', x - 9 - n * 2, H - 9 + rnd(-3, 2), '#cfc9d6', rnd(-7, 1), .6, rnd(-26, -10)); return s < .9 ? { eyes: 'shut', mouth: 'o', stretch: s * 1.1, up: 0 } : s < 1.15 ? { eyes: 'shut', stretch: -1.3, dx: 3, turn: -1 } : { eyes: s < 1.5 ? 'shut' : 'open', dx: 1 } }],
+  };
+  const setMode = (m, name = '') => { mode = m; T = 0; trick = name };
+  btn.onclick = () => {
+    quiet = 0; if (mode === 'sleep') { setMode('wake'); btn.setAttribute('aria-label', 'A tiny spider, awake'); return }
+    if (mode === 'wake' || (mode === 'trick' && T < .45)) return;
+    if (!bag.length) bag = Object.keys(TRICKS).sort(() => Math.random() - .5); if (bag.at(-1) === trick) bag.unshift(bag.pop()); setMode('trick', bag.pop()); v = 0;
+  };
+  const track = e => { mouse.x = e.clientX / PX; mouse.y = (e.clientY - cv.getBoundingClientRect().top) / PX; aim = clamp(mouse.x, lo, hi); if (mode !== 'sleep') quiet = Math.min(quiet, 6) };
+  addEventListener('pointermove', track, { passive: true }); addEventListener('pointerdown', track, { passive: true });
+
+  function size() {
+    W = document.documentElement.clientWidth; const r = main.getBoundingClientRect(), floor = Math.max(r.bottom + scrollY, innerHeight);
+    cv.width = Math.floor(W / PX); cv.height = H; cv.style.width = cv.width * PX + 'px'; cv.style.height = H * PX + 'px'; cv.style.top = floor - H * PX + 'px'; btn.style.top = floor - 44 + 'px';
+    home = Math.round((r.right - 44) / PX); lo = Math.max(r.left / PX + 22, home - RANGE); hi = Math.min(cv.width - 14, home + 6); ceil = pic ? Math.min(H - 1, (floor - scrollY - pic.getBoundingClientRect().bottom) / PX) : 40;
+    x = mode === 'sleep' ? home : clamp(x, lo, hi);
+  }
+  function frame(dt) {
+    t += dt; const was = T; T += dt; blink -= dt; if (blink < -.12) blink = rnd(1.5, 5);
+    const dx0 = mouse.x - x, dy0 = mouse.y - (H - 9), d = Math.hypot(dx0, dy0) || 1, look = d < 7 ? [0, 0] : [dx0 / d, dy0 / d];
+    let p = {};
+    if (mode === 'sleep') {
+      x = home; peek = d < 26 && t > 1 ? Math.min(1, peek + dt) : Math.max(0, peek - dt * 2);   // one eye opens if the pointer comes close
+      p = { sit: 2, eyes: peek > .35 ? 'left' : 'shut', look, stretch: calm ? -.6 : -.6 + (Math.sin(t * 1.8) > 0 ? .45 : 0) };
+      if (!calm && Math.floor(t / 2.2) !== Math.floor((t - dt) / 2.2) && peek < .1) bit('z', x + 7, H - 17, '#a9a3b2', -6, 2, 3);
+    } else if (mode === 'wake') {   // one eye, then the other, a big stretch, done
+      p = T < .35 ? { sit: 2, eyes: 'left', stretch: -.6 } : T < .7 ? { sit: 1, eyes: 'open', stretch: -.3 } : T < 1.25 ? { eyes: 'shut', mouth: 'o', stretch: 1.3 * Math.sin((T - .7) / .55 * 3.1416), leg: (s, k) => k > 1 ? { x: 1.5 } : null } : { eyes: 'happy', mouth: 'smile' };
+      if (T > 1.7) setMode('idle');
+    } else if (mode === 'trick') {
+      const [len, pose] = TRICKS[trick]; p = pose(T, at => was < at && T >= at); p.look = look; if (T >= len) { mode = 'idle'; pause = .5 }
+    } else {
+      quiet += dt; const tired = quiet > 14, goal = tired || aim === null || calm ? home : aim, gap = goal - x; pause -= dt;
+      const go = Math.abs(gap) > (Math.abs(v) > 3 ? 2 : 12) || (tired && Math.abs(gap) > 1); if (!go && Math.abs(v) > 3) pause = rnd(.3, 1);
+      v += ((go && pause <= 0 ? Math.sign(gap) * Math.min(46, 14 + Math.abs(gap) * 2.4) : 0) - v) * Math.min(1, dt * 10); x += v * dt; gait += Math.abs(v) * dt * .62;
+      const run = Math.abs(v) > 4; p = { look, eyes: blink < 0 ? 'shut' : 'open', leg: run ? walk : null, up: run && Math.sin(gait * 2) > 0 ? 1 : 0, turn: run ? Math.sign(v) : 0, mouth: d < 30 ? 'smile' : '' };
+      if (tired && Math.abs(x - home) < 2 && quiet > 15) { setMode('sleep'); peek = 0; btn.setAttribute('aria-label', 'A tiny sleeping spider') }
+    }
+    g.clearRect(0, 0, cv.width, H); const X = Math.round(x + (p.dx || 0));
+    if (p.silk !== undefined && p.up > 1) line(Math.round(x), p.silk, X, H - 13 - p.up, C.silk);
+    spider(X, H, p);
+    bits = bits.filter(b => (b.t += dt) < b.life); for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = b.t > b.life * .65 ? .5 : 1; stamp(b.art, b.x, b.y, b.col) } g.globalAlpha = 1;
+    btn.style.transform = `translateX(${Math.round(x) * PX - 23}px)`;
+  }
+  const loop = n => { frame(Math.min(.04, (n - last) / 1000)); last = n; raf = seen ? requestAnimationFrame(loop) : 0 };
+  size(); addEventListener('resize', size); addEventListener('load', size); new ResizeObserver(size).observe(main); x = home; frame(0);
+  new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen && !raf) { last = performance.now(); raf = requestAnimationFrame(loop) } }).observe(cv);   // idle while off screen
+}
+</script>
 </body>
 </html>
