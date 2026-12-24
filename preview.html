@@ -189,128 +189,146 @@
   <!-- <footer>© 2026 Aryan Kashyap Naveen</footer> -->
 </main>
 <!-- ===================== LITTLE EXTRAS =====================
-     Nothing above this line was changed. Each { } block is independent: delete one to remove that extra. -->
+     Nothing above this line was changed. The two { } blocks are independent: delete one to remove that extra. -->
 <style>
-  #spider{position:absolute;width:56px;height:48px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #spider-c{position:absolute;left:0;pointer-events:none;image-rendering:pixelated}
+  #spider{position:absolute;left:0;width:48px;height:44px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   #spider:focus-visible{outline:1px solid var(--on)}
-  #spider-c{position:fixed;left:0;top:0;pointer-events:none;z-index:5;image-rendering:pixelated}
   .photo-edge{position:relative;flex:none}
   .photo-edge canvas{position:absolute;pointer-events:none;image-rendering:pixelated}
 </style>
 <script>
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-/* The spider asleep at the bottom of the page. Press to wake; tap anywhere and it zips there on silk. Five flies and it goes back to bed. */
+/* A tiny pixel spider asleep at the bottom of the page. Tap to wake her; every tap after that gets a different little reaction.
+   While awake she watches the pointer and scuttles after it a bit. Left alone, she goes back to bed. */
 {
-  const PX = 3, S = .8, FULL = 5,   // PX: size of one drawn pixel
-    main = document.querySelector('main');
-  const cv = document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'spider-c' })); cv.setAttribute('aria-hidden', 'true');
-  const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'spider' })); btn.setAttribute('aria-label', 'A sleeping spider');
-  let c, W, H, homeX, mode = 'sleep', t = 0, x = 0, y = 0, vx = 0, open = 0, fat = 0, happy = 0, blink = 3, hold = 0, idle = 0, eaten = 0, look = [0, 0], mouse = [0, 0], silk = null, from = 0, flies = [], zs = [], zt = 1, raf = 0, last = 0;
-  const feet = Array.from({ length: 8 }, (_, i) => ({ side: i < 4 ? -1 : 1, k: i % 4, x: 0, y: 0, p: 1, fx: 0, fy: 0, tx: 0 }));
-  const art = document.createElement('canvas'), rim = document.createElement('canvas');
-  const pageFloor = () => document.documentElement.scrollHeight - scrollY;           // bottom edge of the page, in viewport coordinates
-  const ride = 21;
-  const size = () => {
-    W = document.documentElement.clientWidth; H = innerHeight; for (const q of [cv, art, rim]) { q.width = Math.ceil(W / PX); q.height = Math.ceil(H / PX) } cv.style.width = cv.width * PX + 'px'; cv.style.height = cv.height * PX + 'px'; c = cv.getContext('2d');
-    homeX = main.getBoundingClientRect().right - 48;
-    btn.style.left = homeX - 28 + 'px'; btn.style.top = '0'; btn.style.top = document.documentElement.scrollHeight - 48 + 'px';
-    if (mode === 'sleep') { x = homeX; for (const f of feet) f.x = x + f.side * (13 + f.k * 6) * S }
+  const PX = 2, H = 80, RANGE = 90;   // size of one drawn pixel; strip height and how far she strays from bed, in drawn pixels
+  const C = { body: '#4b4553', lit: '#625a6d', dark: '#38333f', leg: '#38333f', foot: '#7d748a', white: '#ffffff', pupil: '#1c1822', lid: '#d9cfe2', cheek: '#f49aa0', silk: '#b0aab8', ink: '#6d6678' };
+  const ART = {
+    heart: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], note: ['..##', '..#.#', '..#', '###', '###'], z: ['####', '..#.', '.#..', '####'], bang: ['##', '##', '##', '..', '##'], puff: ['.#.', '###', '.#.'],
   };
-  const fly = () => flies.push({ x: Math.random() < .5 ? -10 : W + 10, y: H * (.25 + Math.random() * .4), a: Math.random() * 6.3, t: Math.random() * 9 });
-  btn.onclick = () => { if (mode !== 'sleep') return; mode = 'wake'; hold = .9; eaten = 0; fat = 0; idle = 0; y = Math.min(H, pageFloor()) - ride; btn.style.pointerEvents = 'none' };
-  let onFly = false; addEventListener('click', e => { if (onFly) { e.preventDefault(); onFly = false } }, true);   // tapping a fly that is over a link catches the fly, not the link
-  addEventListener('pointermove', e => mouse = [e.clientX, e.clientY]);
-  addEventListener('pointerdown', e => {
-    mouse = [e.clientX, e.clientY]; onFly = false; if (!['walk', 'hang', 'zip'].includes(mode)) return;
-    onFly = flies.some(f => Math.hypot(f.x - e.clientX, f.y - e.clientY) < 30); if (!onFly && e.target.closest('a,button')) return;
-    idle = 0; if (Math.hypot(e.clientX - x, e.clientY - y) < 26) { happy = .8; return }
-    silk = [Math.max(14, Math.min(W - 14, e.clientX)), Math.max(14, Math.min(H - 40, e.clientY))]; from = x; mode = 'zip';
-  });
-  function step(dt) {
-    t += dt; blink -= dt; if (blink < -.13) blink = 1.5 + Math.random() * 4; happy = Math.max(0, happy - dt);
-    const floor = mode === 'sleep' ? pageFloor() : H, rest = floor - ride, awake = mode !== 'sleep';
-    open += ((awake ? 1 : 0) - open) * Math.min(1, dt * (awake ? 9 : 4));
-    const near = flies.reduce((m, f) => { const d = Math.hypot(f.x - x, f.y - y); return d < m[0] ? [d, f] : m }, [1e9, null])[1];
-    const g = near ? [near.x, near.y] : mouse, gl = Math.hypot(g[0] - x, g[1] - y) || 1; look = [(g[0] - x) / gl, (g[1] - y) / gl];
-    if (mode === 'sleep') { x += (homeX - x) * Math.min(1, dt * 8); y = floor - 15; zt -= dt; if (zt < 0 && !calm) { zt = 2; zs.push(0) } }
-    else if (mode === 'wake') { hold -= dt; y = rest - Math.abs(Math.sin(hold * 7)) * 16 * Math.max(0, hold); if (hold <= 0) { mode = 'walk'; fly(); fly() } }
-    else if (mode === 'walk' || mode === 'home') {
-      const seen = pageFloor() < H + 4, goal = mode === 'home' ? (seen ? homeX : W + 60) : near ? near.x : mouse[0], dx = goal - x;
-      vx += ((Math.abs(dx) > 10 ? Math.max(-130, Math.min(130, dx * 2.2)) : 0) - vx) * Math.min(1, dt * 6); x += vx * dt; y = rest + Math.sin(t * 11) * Math.min(1.2, Math.abs(vx) / 60);
-      if (mode === 'home' && Math.abs(dx) < 11) { mode = 'sleep'; vx = 0; flies = []; btn.style.pointerEvents = ''; if (!seen) { open = 0; x = homeX; for (const f of feet) f.x = x } }
-      if ((idle += dt) > 25 && mode === 'walk') mode = 'home';
+  const main = document.querySelector('main'), pic = document.querySelector('figure img');
+  const cv = document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'spider-c' })), g = cv.getContext('2d'); cv.setAttribute('aria-hidden', 'true');
+  const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'spider' })); btn.setAttribute('aria-label', 'A tiny sleeping spider');
+  let W, home, lo, hi, ceil, mode = 'sleep', T = 0, t = 0, x = 0, v = 0, gait = 0, pause = 0, quiet = 0, peek = 0, blink = 2, trick = '', bag = [], bits = [], aim = null, seen = false, raf = 0, last = 0;
+  const mouse = { x: 0, y: 0 }, rnd = (a, b) => a + Math.random() * (b - a), clamp = (n, a, b) => Math.max(a, Math.min(b, n)), ease = n => n * n * (3 - 2 * n);
+
+  const dot = (i, j, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(Math.round(i), Math.round(j), w, h) };
+  const stamp = (name, i, j, col) => ART[name].forEach((r, b) => [...r].forEach((q, a) => q === '#' && dot(i + a, j + b, col)));
+  const line = (a, b, c, d, col) => { a = Math.round(a); b = Math.round(b); c = Math.round(c); d = Math.round(d); const dx = Math.abs(c - a), dy = -Math.abs(d - b), sx = a < c ? 1 : -1, sy = b < d ? 1 : -1; let e = dx + dy; for (;;) { dot(a, b, col); if (a === c && b === d) return; const q = 2 * e; if (q >= dy) { e += dy; a += sx } if (q <= dx) { e += dx; b += sy } } };
+
+  /* one pose of the spider. X: centre column, F: floor row. Everything in p is optional. */
+  function spider(X, F, p) {
+    const up = Math.round(p.up || 0), st = p.stretch || 0, ry = 5.1 + st, rx = 6.5 - st * .8, cy = F - 3 - ry - up + (p.sit || 0), eo = Math.round(p.turn || 0);
+    for (const s of [-1, 1]) for (let k = 3; k >= 0; k--) {   // legs, outer pair first
+      const o = (p.leg && p.leg(s, k)) || {}, fx = Math.round(X + s * (4 + k * 2.1 + (o.x || 0))), hx = X + s * 4;
+      if (o.abs) { const ey = Math.round(cy + 1); line(hx, ey, X + s * 9, ey, C.leg); line(X + s * 9, ey, fx, cy + o.abs, C.leg); dot(fx, cy + o.abs, C.foot); continue }   // a raised, waving leg
+      const ky = Math.round(cy + (k ? (3 - k) * 1.9 : 3) - (k > 1 ? o.y || 0 : 0)), fy = Math.max(ky + 1, Math.round(p.air ? cy + 6 - k * .7 + (k % 2) - (o.y || 0) * 1.5 : F - 1 - (o.y || 0)));   // nested arches: out from the body, round the knee, down to the foot
+      if (k) line(hx, ky, fx - s, ky, C.leg); line(fx, ky + 1, fx, fy, C.leg); dot(fx, fy, C.foot);
     }
-    else if (mode === 'zip') { const dx = silk[0] - x, dy = silk[1] + 16 - y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, 1000 * dt); x += dx / d * v; y += dy / d * v; if (d < 6) { mode = 'hang'; hold = 0; from = Math.sign(x - from) || 1 } }
-    else if (mode === 'hang') { hold += dt; const len = 16 + Math.max(0, hold - .7) ** 2 * 900, a = Math.sin(hold * 4.2) * .5 * Math.exp(-hold * 1.1) * from; x = silk[0] + Math.sin(a) * len; y = Math.min(rest, silk[1] + Math.cos(a) * len); if (y >= rest - 1) { mode = eaten >= FULL ? 'home' : 'walk'; silk = null; vx = 0 } }
-    for (const f of flies) {
-      f.t += dt; f.a += (Math.random() - .5) * 7 * dt; f.x += (Math.cos(f.a) * 60 + (W / 2 - f.x) * 190 / W + Math.sin(f.t * 5) * 20) * dt; f.y += (Math.sin(f.a) * 60 + (H * .45 - f.y) * 190 / H + Math.cos(f.t * 7) * 22 - (eaten >= FULL ? 300 : 0)) * dt;
-      if ((mode === 'zip' || mode === 'hang') && eaten < FULL && Math.hypot(f.x - x, f.y - y) < 42) { f.dead = 1; eaten++; fat = eaten; happy = .8; setTimeout(() => /walk|zip|hang/.test(mode) && eaten < FULL && flies.length < 2 && fly(), 800) }
+    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) if (Math.abs(i / rx) ** 2.3 + Math.abs(j / ry) ** 2.3 < 1) dot(X + i, cy + j, i + j * 1.5 < -6.2 ? C.lit : j > ry * .52 ? C.dark : C.body);
+    dot(X - 1, cy - ry - .5, C.body); dot(X + 1, cy - ry - 1, C.body, 1, 2); dot(X + 3, cy - ry, C.body);   // a tuft of hair
+    if (p.back) { dot(X - 1, cy - 1, C.lit, 1, 1); dot(X + 1, cy - 1, C.lit); dot(X, cy, C.lit); return cy }
+    const vis = i => Math.abs(i - X) < rx - .6;
+    for (const s of [-1, 1]) {
+      const ex = X + s * 3 - 1 + eo, ey = Math.round(cy) - 1, open = p.eyes === 'left' ? s < 0 : p.eyes === 'right' ? s > 0 : p.eyes !== 'shut', put = (i, j, c) => vis(ex + i) && dot(ex + i, ey + j, c);
+      if (p.eyes === 'happy') { put(0, 1, C.white); put(1, 0, C.white); put(2, 1, C.white) }
+      else if (!open) { put(0, 1, C.lid); put(1, 2, C.lid); put(2, 1, C.lid) }
+      else { const lx = clamp(Math.round((p.look?.[0] || 0) * .8 + .5), 0, 1), ly = clamp(Math.round((p.look?.[1] || 0) * .8 + .5), 0, 1), tall = p.eyes === 'wide' ? 4 : 3; for (let j = 0; j < tall; j++) for (let i = 0; i < 3; i++) put(i, j - (tall - 3), i >= lx && i < lx + 2 && j >= ly && j < ly + 2 ? C.pupil : C.white) }
+      if (vis(X + s * 5 + eo)) dot(X + s * 5 + eo, ey + 3, C.cheek);
     }
-    flies = flies.filter(f => !f.dead);
-    const ground = mode === 'walk' || mode === 'home' || mode === 'wake';
-    for (const f of feet) {
-      if (ground) {
-        const grp = (f.k + (f.side > 0)) % 2, hx = x + f.side * (17 + f.k * 10) * S + vx * .05, lag = Math.abs(f.x - hx), busy = lag < 20 * S && feet.some(q => q.p < 1 && (q.k + (q.side > 0)) % 2 !== grp);
-        if (f.p >= 1 && !busy && lag > 9 * S) { f.p = 0; f.fx = f.x; f.fy = f.y; f.tx = hx + Math.sign(vx) * 8 * S }
-        if (f.p < 1) { f.p = Math.min(1, f.p + dt * (6 + Math.abs(vx) / 18)); f.x = f.fx + (f.tx - f.fx) * f.p; f.y = f.fy + (floor - 1 - f.fy) * f.p - Math.sin(f.p * 3.14) * 10 * S } else f.y += (floor - 1 - f.y) * Math.min(1, dt * 14);
-      } else {
-        const sl = mode === 'sleep', hx = x + f.side * (sl ? 13 + f.k * 6 : 15 + Math.sin(f.k * 1.1) * 9) * S, hy = sl ? floor - 1 : y + (-20 + f.k * 14 + Math.sin(t * 3 + f.k * 2 + f.side) * 2.5) * S, e = Math.min(1, dt * (sl ? 6 : 12));
-        f.x += (hx - f.x) * e; f.y = sl ? hy : f.y + (hy - f.y) * e; f.p = 1;
-      }
-    }
+    if (vis(X + eo)) { if (p.mouth === 'o') dot(X + eo, Math.round(cy) + 2, C.pupil, 1, 2); else if (p.mouth === 'smile') { dot(X - 1 + eo, Math.round(cy) + 2, C.lid); dot(X + 1 + eo, Math.round(cy) + 2, C.lid); dot(X + eo, Math.round(cy) + 3, C.lid) } }
+    return cy;
   }
-  /* pixel art: everything is drawn as whole pixels on a grid PX times coarser than the screen */
-  const FUR = ['#1d1916', '#28221d', '#332b25', '#40362e', '#50443a'], noise = (i, j) => ((i * 73856093 ^ j * 19349663) >>> 3) % 7;
-  const Z = ['####', '..#.', '.#..', '####'].map(r => [...r]);
-  function draw() {
-    const g = art.getContext('2d'), dot = (i, j, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(i, j, w, h) }, P = v => Math.round(v / PX);
-    const line = (x0, y0, x1, y1, col) => { let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy; for (;;) { dot(x0, y0, typeof col === 'string' ? col : FUR[noise(x0, y0) % 2]); if (x0 === x1 && y0 === y1) return; const q = 2 * e; if (q >= dy) { e += dy; x0 += sx } if (q <= dx) { e += dx; y0 += sy } } };
-    c.clearRect(0, 0, cv.width, cv.height); g.clearRect(0, 0, art.width, art.height); if (mode === 'sleep' && y > H + 40) return;
-    const X = P(x), Y = P(y);
-    if (silk) line(P(silk[0]), P(silk[1]), X, Y - 5, '#a8a8a8');
-    for (const f of flies) { const i = P(f.x), j = P(f.y), up = Math.sin(f.t * 45) > 0; dot(i - 1, j, '#1d1916', 3, 2); dot(i, j + 2, '#1d1916'); dot(i - 1, j, '#c8242b'); dot(i + 1, j, '#c8242b'); for (const k of [-1, 1]) up ? dot(i + k * 2, j - 2, '#aab6bc', 1, 2) : dot(i + (k < 0 ? -3 : 2), j, '#aab6bc', 2, 1) }
-    for (const f of feet) {
-      const hx = x + f.side * 10, hy = y + (f.k - 1) * 2, dx = f.x - hx, dy = f.y - hy, d = Math.hypot(dx, dy) || 1, L = Math.max(mode === 'sleep' ? 13 : 22, d / 2 + .5), h = Math.sqrt(Math.max(0, L * L - d * d / 4)) * .8, nx = -dy / d, ny = dx / d, sg = -ny + f.side * nx * .7 > 0 ? 1 : -1, kx = P((hx + f.x) / 2 + nx * h * sg), ky = P((hy + f.y) / 2 + ny * h * sg), fx = P(f.x), fy = Math.min(P(f.y), P(mode === 'sleep' ? pageFloor() : H) - 1);
-      line(P(hx), P(hy), kx, ky, 0); line(kx, ky, fx, fy, 0);
-    }
-    const breath = !calm && mode === 'sleep' && Math.sin(t * 1.7) > 0 ? 1 : 0, rx = 5.4 + fat * .55, ry = 4.4 + fat * .5, by = Y - 2 - Math.round(fat * .4);
-    for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) if ((i / rx) ** 2 + (j / (ry + breath * .6)) ** 2 < 1) dot(X + i, by - breath + j, FUR[Math.min(2, (noise(i + 20, j + 20) >> 2) + (j < -ry * .35 ? 1 : 0))]);
-    const hx = X - 4, hy = Y - 1; for (let j = 0; j < 6; j++) for (let i = 0; i < 9; i++) dot(hx + i, hy + j, FUR[Math.min(4, 2 + (noise(i + 3, j + 11) >> 1))]);
-    const shut = open < .3 || blink < 0;
-    for (const e of [1, 6]) {
-      if (happy > 0) { const l = hx + e - (e < 4 ? 1 : 0); dot(l, hy + 3, '#ff5a52'); dot(l + 1, hy + 2, '#ff5a52'); dot(l + 2, hy + 3, '#ff5a52') }
-      else if (shut) dot(hx + e, hy + 3, '#a89686', 2, 1);
-      else { dot(hx + e, hy + 2, '#c8242b', 2, 2); dot(hx + e + (look[0] > 0 ? 1 : 0), hy + (look[1] > .15 ? 3 : 2), '#ffb3a8') }
-    }
-    if (!shut || happy > 0) { dot(hx, hy + 1, '#8f1f24'); dot(hx + 8, hy + 1, '#8f1f24') }
-    if (mode === 'sleep') { zs = zs.map(z => z + 1 / 60).filter(z => z < 2.4); for (const z of zs) { const i = X + 7 + Math.round(z * 1.6), j = Y - 7 - Math.round(z * 3.4); g.globalAlpha = z < .3 || z > 1.9 ? .45 : 1; Z.forEach((r, v) => r.forEach((q, u) => q === '#' && dot(i + u, j + v, '#9a9a9a'))); g.globalAlpha = 1 } } else zs = [];
-    // one-pixel pale rim, so she shows up over the dark screenshot (it disappears on the white page)
-    const m = rim.getContext('2d'); m.globalCompositeOperation = 'copy'; m.drawImage(art, 0, 0); m.globalCompositeOperation = 'source-in'; m.fillStyle = '#fff'; m.fillRect(0, 0, rim.width, rim.height);
-    c.globalAlpha = .34; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.drawImage(rim, i, j); c.globalAlpha = 1; c.drawImage(art, 0, 0);
+
+  const walk = (s, k) => ({ x: Math.sin(gait + (k + (s > 0)) * 3.1416) * 1.1, y: Math.cos(gait + (k + (s > 0)) * 3.1416) > .35 ? 1 : 0 });
+  const bit = (art, i, j, col, vy = -14, life = 1.1, vx = 0) => bits.push({ art, x: i, y: j, col, vy, vx, life, t: 0 });
+  /* reactions: how long each one lasts, and its pose at time s (0 to length). `once(at)` is true on the frame that passes that moment. */
+  const TRICKS = {
+    hop: [1.1, (s, once) => { const h = s < .15 ? 0 : Math.abs(Math.sin((s - .15) / .95 * 6.283)) * (s < .62 ? 13 : 7); return { up: h, air: h > 2, stretch: h > 2 ? .7 : -.9, eyes: 'happy', mouth: 'smile' } }],
+    wave: [1.7, s => ({ eyes: s > .3 && s < 1.4 ? 'happy' : 'open', mouth: 'smile', leg: (d, k) => d > 0 && k === 3 && s > .12 && s < 1.55 ? { abs: -6, x: Math.sin(s * 17) * 1.8 } : null })],
+    dance: [2.4, (s, once) => { const b = Math.floor(s / .2) % 2 ? 1 : -1; for (const a of [.1, .9, 1.7]) if (once(a)) bit('note', x + rnd(-14, 10), H - 20, C.ink, -9, 1.2, rnd(-4, 4)); return { dx: b * 1.6, stretch: b > 0 ? .5 : -.6, eyes: 'happy', mouth: 'smile', turn: b, leg: (d, k) => ({ y: d === b && k > 1 ? 2 : 0 }) } }],
+    love: [1.6, (s, once) => { if (once(.25)) bit('heart', x - 3, H - 25, C.cheek, -11, 1.4); if (once(.7)) bit('heart', x + 5, H - 21, C.cheek, -9, 1.1); return { eyes: 'happy', mouth: 'smile', stretch: Math.sin(s * 9) * .5 } }],
+    startle: [1.3, (s, once) => { if (once(.02)) bit('bang', x - 1, H - 35, C.ink, 0, .7); const h = s < .4 ? Math.sin(s / .4 * 3.1416) * 11 : 0; return { up: h, air: h > 1, stretch: h > 1 ? 1 : 0, eyes: s < .9 ? 'wide' : 'open', mouth: s < .9 ? 'o' : '', dx: s > .4 && s < .9 ? Math.sin(s * 70) * .8 : 0, leg: (d, k) => h > 1 ? { x: k * .5, y: k * .8 } : null } }],
+    spin: [1.2, s => { const a = ease(clamp(s / 1.05, 0, 1)) * 2 % 1; return { turn: a < .25 ? a * 32 : a > .75 ? (a - 1) * 32 : 0, back: a >= .25 && a <= .75, eyes: 'happy', mouth: 'smile', up: Math.abs(Math.sin(s * 12)) * 1.5 } }],
+    swing: [2.7, s => { const top = H - 1 - ceil, rise = s < .5 ? ease(s / .5) : s > 2.2 ? 1 - ease((s - 2.2) / .5) : 1, h = rise * Math.max(8, Math.min(24, ceil - 20)), dx = s > .4 && s < 2.3 ? Math.sin((s - .4) / 1.9 * 12.566) * 7 * Math.min(1, (2.3 - s) * 2) : 0; return { silk: top, up: h, air: h > 1, dx, turn: Math.sign(Math.round(dx / 3)), eyes: s > .7 && s < 2.1 ? 'happy' : 'open', mouth: 'smile' } }],
+    sneeze: [1.8, (s, once) => { if (once(.95)) for (let n = 0; n < 4; n++) bit('puff', x - 9 - n * 2, H - 9 + rnd(-3, 2), '#cfc9d6', rnd(-7, 1), .6, rnd(-26, -10)); return s < .9 ? { eyes: 'shut', mouth: 'o', stretch: s * 1.1, up: 0 } : s < 1.15 ? { eyes: 'shut', stretch: -1.3, dx: 3, turn: -1 } : { eyes: s < 1.5 ? 'shut' : 'open', dx: 1 } }],
+  };
+  const setMode = (m, name = '') => { mode = m; T = 0; trick = name };
+  btn.onclick = () => {
+    quiet = 0; if (mode === 'sleep') { setMode('wake'); btn.setAttribute('aria-label', 'A tiny spider, awake'); return }
+    if (mode === 'wake' || (mode === 'trick' && T < .45)) return;
+    if (!bag.length) bag = Object.keys(TRICKS).sort(() => Math.random() - .5); if (bag.at(-1) === trick) bag.unshift(bag.pop()); setMode('trick', bag.pop()); v = 0;
+  };
+  const track = e => { mouse.x = e.clientX / PX; mouse.y = (e.clientY - cv.getBoundingClientRect().top) / PX; aim = clamp(mouse.x, lo, hi); if (mode !== 'sleep') quiet = Math.min(quiet, 6) };
+  addEventListener('pointermove', track, { passive: true }); addEventListener('pointerdown', track, { passive: true });
+
+  function size() {
+    W = document.documentElement.clientWidth; const r = main.getBoundingClientRect(), floor = Math.max(r.bottom + scrollY, innerHeight);
+    cv.width = Math.floor(W / PX); cv.height = H; cv.style.width = cv.width * PX + 'px'; cv.style.height = H * PX + 'px'; cv.style.top = floor - H * PX + 'px'; btn.style.top = floor - 44 + 'px';
+    home = Math.round((r.right - 44) / PX); lo = Math.max(r.left / PX + 22, home - RANGE); hi = Math.min(cv.width - 14, home + 6); ceil = pic ? Math.min(H - 1, (floor - scrollY - pic.getBoundingClientRect().bottom) / PX) : 40;
+    x = mode === 'sleep' ? home : clamp(x, lo, hi);
   }
-  const loop = n => { const dt = Math.min(.033, (n - last) / 1000); last = n; step(dt); draw(); raf = mode === 'sleep' && pageFloor() > H + 90 ? 0 : requestAnimationFrame(loop) };
-  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop) } };   // the loop pauses while she is asleep off screen
-  addEventListener('scroll', wake, { passive: true }); btn.addEventListener('click', wake);
-  size(); addEventListener('resize', size); addEventListener('load', size); new ResizeObserver(size).observe(main); raf = requestAnimationFrame(loop);
+  function frame(dt) {
+    t += dt; const was = T; T += dt; blink -= dt; if (blink < -.12) blink = rnd(1.5, 5);
+    const dx0 = mouse.x - x, dy0 = mouse.y - (H - 9), d = Math.hypot(dx0, dy0) || 1, look = d < 7 ? [0, 0] : [dx0 / d, dy0 / d];
+    let p = {};
+    if (mode === 'sleep') {
+      x = home; peek = d < 26 && t > 1 ? Math.min(1, peek + dt) : Math.max(0, peek - dt * 2);   // one eye opens if the pointer comes close
+      p = { sit: 2, eyes: peek > .35 ? 'left' : 'shut', look, stretch: calm ? -.6 : -.6 + (Math.sin(t * 1.8) > 0 ? .45 : 0) };
+      if (!calm && Math.floor(t / 2.2) !== Math.floor((t - dt) / 2.2) && peek < .1) bit('z', x + 7, H - 17, '#a9a3b2', -6, 2, 3);
+    } else if (mode === 'wake') {   // one eye, then the other, a big stretch, done
+      p = T < .35 ? { sit: 2, eyes: 'left', stretch: -.6 } : T < .7 ? { sit: 1, eyes: 'open', stretch: -.3 } : T < 1.25 ? { eyes: 'shut', mouth: 'o', stretch: 1.3 * Math.sin((T - .7) / .55 * 3.1416), leg: (s, k) => k > 1 ? { x: 1.5 } : null } : { eyes: 'happy', mouth: 'smile' };
+      if (T > 1.7) setMode('idle');
+    } else if (mode === 'trick') {
+      const [len, pose] = TRICKS[trick]; p = pose(T, at => was < at && T >= at); p.look = look; if (T >= len) { mode = 'idle'; pause = .5 }
+    } else {
+      quiet += dt; const tired = quiet > 14, goal = tired || aim === null || calm ? home : aim, gap = goal - x; pause -= dt;
+      const go = Math.abs(gap) > (Math.abs(v) > 3 ? 2 : 12) || (tired && Math.abs(gap) > 1); if (!go && Math.abs(v) > 3) pause = rnd(.3, 1);
+      v += ((go && pause <= 0 ? Math.sign(gap) * Math.min(46, 14 + Math.abs(gap) * 2.4) : 0) - v) * Math.min(1, dt * 10); x += v * dt; gait += Math.abs(v) * dt * .62;
+      const run = Math.abs(v) > 4; p = { look, eyes: blink < 0 ? 'shut' : 'open', leg: run ? walk : null, up: run && Math.sin(gait * 2) > 0 ? 1 : 0, turn: run ? Math.sign(v) : 0, mouth: d < 30 ? 'smile' : '' };
+      if (tired && Math.abs(x - home) < 2 && quiet > 15) { setMode('sleep'); peek = 0; btn.setAttribute('aria-label', 'A tiny sleeping spider') }
+    }
+    g.clearRect(0, 0, cv.width, H); const X = Math.round(x + (p.dx || 0));
+    if (p.silk !== undefined && p.up > 1) line(Math.round(x), p.silk, X, H - 13 - p.up, C.silk);
+    spider(X, H, p);
+    bits = bits.filter(b => (b.t += dt) < b.life); for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; g.globalAlpha = b.t > b.life * .65 ? .5 : 1; stamp(b.art, b.x, b.y, b.col) } g.globalAlpha = 1;
+    btn.style.transform = `translateX(${Math.round(x) * PX - 23}px)`;
+  }
+  const loop = n => { frame(Math.min(.04, (n - last) / 1000)); last = n; raf = seen ? requestAnimationFrame(loop) : 0 };
+  size(); addEventListener('resize', size); addEventListener('load', size); new ResizeObserver(size).observe(main); x = home; frame(0);
+  new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen && !raf) { last = performance.now(); raf = requestAnimationFrame(loop) } }).observe(cv);   // idle while off screen
 }
 
-/* The photo's edge is slightly broken into pixels, and a few of them change now and then. */
+/* The photo dissolves into noise at its edges: translucent pixels eat into it, and specks of its own colours drift just outside. */
 {
-  const img = document.querySelector('.photo'), N = 40, M = 2, T = N + 2 * M, wrap = document.createElement('div'), cv = document.createElement('canvas');   // N: pixels across the photo, M: how many may stray outside
+  const img = document.querySelector('.photo'), N = 80, M = 9, T = N + 2 * M, wrap = document.createElement('div'), cv = document.createElement('canvas');   // N: pixels across the photo, M: margin the specks can reach
+  const layer = () => { const q = document.createElement('canvas'); q.width = q.height = T; return q };
+  const hash = (a, b, c = 0) => { let h = Math.imul(a + 71, 374761393) ^ Math.imul(b + 131, 668265263) ^ Math.imul(c + 17, 2147483629); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 };
+  const smooth = (a, b, c) => { const i = Math.floor(a), j = Math.floor(b), k = Math.floor(c), f = n => n * n * (3 - 2 * n), u = f(a - i), v = f(b - j), w = f(c - k), m = (p, q, r) => p + (q - p) * r, s = z => m(m(hash(i, j, z), hash(i + 1, j, z), u), m(hash(i, j + 1, z), hash(i + 1, j + 1, z), u), v); return m(s(k), s(k + 1), w) };
   const setup = () => {
     img.replaceWith(wrap); wrap.className = 'photo-edge'; wrap.append(img, cv); cv.width = cv.height = T; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = `left:${-M / N * 100}%;top:${-M / N * 100}%;width:${T / N * 100}%;height:${T / N * 100}%`;
-    const tiny = document.createElement('canvas'); tiny.width = tiny.height = N; const q = tiny.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(img, 0, 0, N, N);
-    const c = cv.getContext('2d'), cells = [], R = Math.random, clump = Array.from({ length: 24 }, R);
-    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const x = i - M, y = j - M, d = Math.min(x, y, N - 1 - x, N - 1 - y); if (d < 3) cells.push({ i, j, x, y, d, rough: clump[(Math.floor(x / 5) * 5 + Math.floor(y / 4) * 7 + 99) % 24] }) }
-    const roll = e => {   // 0 leave the photo alone, 1 knock the pixel out, 2 flatten it to one colour
-      const k = e.rough ** 2, r = R(), out = e.outer && e.outer.s === 1;
-      e.s = e.d < -1 ? (r < .02 * k ? 2 : 0) : e.d < 0 ? (r < .16 * k ? 2 : 0) : e.d === 0 ? (r < .7 * k ? 1 : r < .9 * k ? 2 : 0) : e.d === 1 ? (r < (out ? .45 : 0) * k ? 1 : r < .5 * k ? 2 : 0) : r < .22 * k ? 2 : 0;
+    // the photo at N x N pixels, mirrored outwards so the specks outside have colours to use
+    const pix = layer(), q = pix.getContext('2d'); q.imageSmoothingQuality = 'high'; for (const a of [-1, 1, 0]) for (const b of [-1, 1, 0]) { q.save(); q.translate(M + a * N + (a ? N : 0), M + b * N + (b ? N : 0)); q.scale(a ? -1 : 1, b ? -1 : 1); q.drawImage(img, 0, 0, N, N); q.restore() }
+    const c = cv.getContext('2d'), mask = layer(), wash = layer(), mc = mask.getContext('2d'), wc = wash.getContext('2d'), mi = mc.createImageData(T, T), wi = wc.createImageData(T, T), ring = [];
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const a = i - M, b = j - M, d = Math.min(a, b, N - 1 - a, N - 1 - b); if (d < 11) ring.push([i, j, d]) }
+    let tick = 0;
+    const paint = () => {
+      const time = tick++ * .09, slow = Math.floor(tick / 7);
+      for (const [i, j, d] of ring) {
+        const o = (j * T + i) * 4, slip = j > M + 7 && j < T - M - 7 && hash(0, j >> 1, slow) > .93, big = hash(i >> 2, j >> 2, 5) > .55, still = hash(i, j, 9) > .3;
+        const n = smooth(i / 8, j / 8, time) * .75 + smooth(i / 3, j / 3, time * 1.6 + 40) * .25, r = slip ? hash(i >> 3, j >> 1, slow) : big ? hash(i >> 1, j >> 1, still ? 3 : tick >> 1) : hash(i, j, still ? 1 : tick);
+        let show = 0, white = 0, tint = 0;
+        if (d >= 0) { const a = Math.max(0, (n * 15 - 1.5 - d) / 11) + (slip ? .12 : 0); if (r < a * 1.15) white = .25 + a * 1.25; else if (r < a * 1.15 + .16 && a > 0) { show = .8; if (r * 97 % 1 < .4) tint = r * 31 % 1 < .5 ? 1 : 2 } }
+        else { const a = Math.max(0, (n * 14 - 1 + d) / 10) + (slip && d > -7 ? .22 : 0); if (r < a * .62) show = .12 + a * .85 }
+        mi.data[o + 3] = Math.round(Math.min(1, show) * 5) / 5 * 255;
+        const w = tint === 1 ? [255, 60, 90] : tint === 2 ? [40, 190, 235] : [255, 255, 255]; wi.data[o] = w[0]; wi.data[o + 1] = w[1]; wi.data[o + 2] = w[2]; wi.data[o + 3] = (tint ? .3 : Math.round(Math.min(1, white) * 5) / 5) * 255;
+      }
+      mc.putImageData(mi, 0, 0); wc.putImageData(wi, 0, 0);
+      c.globalCompositeOperation = 'copy'; c.drawImage(pix, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(wash, 0, 0);
     };
-    const paint = () => { c.clearRect(0, 0, T, T); for (const e of cells) if (e.s === 1) { c.fillStyle = '#fff'; c.fillRect(e.i, e.j, 1, 1) } else if (e.s === 2) c.drawImage(tiny, Math.max(0, Math.min(N - 1, e.x)), Math.max(0, Math.min(N - 1, e.y)), 1, 1, e.i, e.j, 1, 1) };
-    for (const e of cells) if (e.d === 1) e.outer = cells.find(o => o.d === 0 && Math.abs(o.x - e.x) + Math.abs(o.y - e.y) === 1);
-    cells.sort((a, b) => a.d - b.d).forEach(roll); paint();
-    if (!calm) setInterval(() => { for (let n = 0; n < 9; n++) roll(cells[R() * cells.length | 0]); paint() }, 260);
+    paint(); if (calm) return; let timer = 0; new IntersectionObserver(e => { clearInterval(timer); if (e.at(-1).isIntersecting) timer = setInterval(paint, 90) }).observe(cv);
   };
   if (img.complete) setup(); else img.onload = setup;
 }
