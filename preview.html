@@ -188,14 +188,12 @@
 
   <!-- <footer>© 2026 Aryan Kashyap Naveen</footer> -->
 </main>
-<!-- ===================== LITTLE EXTRAS =====================
-     Nothing above this line was changed. The two { } blocks are independent: delete one to remove that extra. -->
+<!-- ===================== SPIDER =====================
+     Nothing above this line was changed. Delete from here to </script> to remove her. -->
 <style>
   #spider-c{position:absolute;left:0;pointer-events:none;image-rendering:pixelated}
   #spider{position:absolute;left:0;width:48px;height:44px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   #spider:focus-visible{outline:1px solid var(--on)}
-  .photo-edge{position:relative;flex:none}
-  .photo-edge canvas{position:absolute;pointer-events:none;image-rendering:pixelated}
 </style>
 <script>
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -299,38 +297,6 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const loop = n => { frame(Math.min(.04, (n - last) / 1000)); last = n; raf = seen ? requestAnimationFrame(loop) : 0 };
   size(); addEventListener('resize', size); addEventListener('load', size); new ResizeObserver(size).observe(main); x = home; frame(0);
   new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen && !raf) { last = performance.now(); raf = requestAnimationFrame(loop) } }).observe(cv);   // idle while off screen
-}
-
-/* The photo dissolves into noise at its edges: translucent pixels eat into it, and specks of its own colours drift just outside. */
-{
-  const img = document.querySelector('.photo'), N = 80, M = 9, T = N + 2 * M, wrap = document.createElement('div'), cv = document.createElement('canvas');   // N: pixels across the photo, M: margin the specks can reach
-  const layer = () => { const q = document.createElement('canvas'); q.width = q.height = T; return q };
-  const hash = (a, b, c = 0) => { let h = Math.imul(a + 71, 374761393) ^ Math.imul(b + 131, 668265263) ^ Math.imul(c + 17, 2147483629); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 };
-  const smooth = (a, b, c) => { const i = Math.floor(a), j = Math.floor(b), k = Math.floor(c), f = n => n * n * (3 - 2 * n), u = f(a - i), v = f(b - j), w = f(c - k), m = (p, q, r) => p + (q - p) * r, s = z => m(m(hash(i, j, z), hash(i + 1, j, z), u), m(hash(i, j + 1, z), hash(i + 1, j + 1, z), u), v); return m(s(k), s(k + 1), w) };
-  const setup = () => {
-    img.replaceWith(wrap); wrap.className = 'photo-edge'; wrap.append(img, cv); cv.width = cv.height = T; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = `left:${-M / N * 100}%;top:${-M / N * 100}%;width:${T / N * 100}%;height:${T / N * 100}%`;
-    // the photo at N x N pixels, mirrored outwards so the specks outside have colours to use
-    const pix = layer(), q = pix.getContext('2d'); q.imageSmoothingQuality = 'high'; for (const a of [-1, 1, 0]) for (const b of [-1, 1, 0]) { q.save(); q.translate(M + a * N + (a ? N : 0), M + b * N + (b ? N : 0)); q.scale(a ? -1 : 1, b ? -1 : 1); q.drawImage(img, 0, 0, N, N); q.restore() }
-    const c = cv.getContext('2d'), mask = layer(), wash = layer(), mc = mask.getContext('2d'), wc = wash.getContext('2d'), mi = mc.createImageData(T, T), wi = wc.createImageData(T, T), ring = [];
-    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const a = i - M, b = j - M, d = Math.min(a, b, N - 1 - a, N - 1 - b); if (d < 11) ring.push([i, j, d]) }
-    let tick = 0;
-    const paint = () => {
-      const time = tick++ * .09, slow = Math.floor(tick / 7);
-      for (const [i, j, d] of ring) {
-        const o = (j * T + i) * 4, slip = j > M + 7 && j < T - M - 7 && hash(0, j >> 1, slow) > .93, big = hash(i >> 2, j >> 2, 5) > .55, still = hash(i, j, 9) > .3;
-        const n = smooth(i / 8, j / 8, time) * .75 + smooth(i / 3, j / 3, time * 1.6 + 40) * .25, r = slip ? hash(i >> 3, j >> 1, slow) : big ? hash(i >> 1, j >> 1, still ? 3 : tick >> 1) : hash(i, j, still ? 1 : tick);
-        let show = 0, white = 0, tint = 0;
-        if (d >= 0) { const a = Math.max(0, (n * 15 - 1.5 - d) / 11) + (slip ? .12 : 0); if (r < a * 1.15) white = .25 + a * 1.25; else if (r < a * 1.15 + .16 && a > 0) { show = .8; if (r * 97 % 1 < .4) tint = r * 31 % 1 < .5 ? 1 : 2 } }
-        else { const a = Math.max(0, (n * 14 - 1 + d) / 10) + (slip && d > -7 ? .22 : 0); if (r < a * .62) show = .12 + a * .85 }
-        mi.data[o + 3] = Math.round(Math.min(1, show) * 5) / 5 * 255;
-        const w = tint === 1 ? [255, 60, 90] : tint === 2 ? [40, 190, 235] : [255, 255, 255]; wi.data[o] = w[0]; wi.data[o + 1] = w[1]; wi.data[o + 2] = w[2]; wi.data[o + 3] = (tint ? .3 : Math.round(Math.min(1, white) * 5) / 5) * 255;
-      }
-      mc.putImageData(mi, 0, 0); wc.putImageData(wi, 0, 0);
-      c.globalCompositeOperation = 'copy'; c.drawImage(pix, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0); c.globalCompositeOperation = 'source-over'; c.drawImage(wash, 0, 0);
-    };
-    paint(); if (calm) return; let timer = 0; new IntersectionObserver(e => { clearInterval(timer); if (e.at(-1).isIntersecting) timer = setInterval(paint, 90) }).observe(cv);
-  };
-  if (img.complete) setup(); else img.onload = setup;
 }
 </script>
 </body>
